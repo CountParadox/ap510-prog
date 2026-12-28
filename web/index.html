@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>AP510 programmer</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#e9eaec,#16181b);--panel:light-dark(#fff,#202327);--ink:light-dark(#16181b,#eceef0);
+ --soft:light-dark(#5a6068,#a2a9b1);--line:light-dark(#d3d6da,#363b41);--field:light-dark(#fff,#16181b);
+ --act:light-dark(#b3261e,#e5534a);--mark:light-dark(#fff3c9,#4a3d10);--ok:light-dark(#1c6b3c,#6fd097)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+button{min-height:38px;padding:0 16px;border:1px solid var(--line);border-radius:6px;background:var(--panel);cursor:pointer}
+button:hover:not(:disabled){border-color:var(--soft)}
+button:disabled{opacity:.45;cursor:default}
+button.main{background:var(--act);border-color:var(--act);color:light-dark(#fff,#16181b);font-weight:600}
+:focus-visible{outline:2px solid var(--act);outline-offset:2px}
+header{position:sticky;top:0;z-index:2;background:var(--panel);border-bottom:1px solid var(--line);
+ display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 20px}
+h1{font-size:17px;margin:0 auto 0 0}
+input,select{min-height:38px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--field)}
+#port{max-width:220px}
+#lcd{background:#20303a;color:#dff1ea;padding:22px 20px}
+#lcd>div{max-width:1080px;margin:auto;display:flex;flex-wrap:wrap;gap:8px 44px;align-items:baseline}
+#lcd b{font-size:34px;line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums}
+#lcd span{color:#a9c4bd}
+main{max-width:1080px;margin:auto;padding:20px;display:grid;grid-template-columns:190px minmax(0,1fr);gap:24px}
+nav{position:sticky;top:80px;align-self:start;display:grid;gap:2px}
+nav button{border:0;background:none;text-align:left;padding:0 12px}
+nav button[aria-current=true]{background:var(--panel);font-weight:600}
+nav i{float:right;font-style:normal;color:var(--act)}
+section{background:var(--panel);border-radius:8px;padding:8px 24px 20px}
+h2{font-size:20px;margin:14px 0 4px}h3{font-size:15px;margin:22px 0 2px}
+.row{display:grid;grid-template-columns:210px minmax(0,1fr);gap:4px 16px;padding:10px 8px;margin:0 -8px;border-top:1px solid var(--line);align-items:center}
+h2+.row,h3+.row{border-top:0}
+.row.changed{background:var(--mark)}
+.row small{grid-column:2;color:var(--soft);font-size:13px}
+.row small.bad{color:var(--act);font-weight:600}
+.row input:not([type=checkbox]),.row select{width:100%;max-width:340px}
+.row input[type=number]{max-width:120px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ctl input.sym{width:64px!important;font-family:Consolas,monospace}
+input[type=checkbox]{width:20px;min-height:20px;height:20px;accent-color:var(--act)}
+#empty{max-width:620px;margin:8vh auto;padding:0 20px}
+#empty h2{font-size:32px;line-height:1.1}#empty li{margin:8px 0}
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);width:min(560px,92vw);padding:22px 24px}
+dialog::backdrop{background:#0008}
+dialog h2{margin:0 0 8px}dialog .foot{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:6px 8px 6px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere;vertical-align:top}
+.list{max-height:50vh;overflow:auto}.list button{display:flex;width:100%;justify-content:space-between;align-items:center;border:0;border-bottom:1px solid var(--line);border-radius:0;gap:12px}
+progress{width:100%;accent-color:var(--act)}
+#note{max-width:1080px;margin:14px auto 0;padding:0 20px;font-weight:600}
+#note.good{color:var(--ok)}#note.bad{color:var(--act)}
+@media(max-width:760px){main{grid-template-columns:minmax(0,1fr);padding:12px}nav{position:static;display:flex;overflow-x:auto}nav button{flex:none}
+ .row{grid-template-columns:minmax(0,1fr)}.row small{grid-column:1}section{padding:8px 16px 16px}header{position:static}h1{width:100%}}
+</style>
+</head>
+<body>
+<header>
+ <h1>AP510 programmer</h1>
+ <select id="port" aria-label="Serial port"></select>
+ <button id="read">Read radio</button>
+ <button id="open">Open…</button>
+ <button id="save" disabled>Save file</button>
+ <button id="undo" disabled>Undo all</button>
+ <button id="write" class="main" disabled>Write to radio</button>
+</header>
+<div id="lcd" hidden><div><b id="lcall"></b><b id="lfreq"></b><span id="lmode"></span><span id="lfw"></span></div></div>
+<div id="note" role="status"></div>
+<div id="empty">
+ <h2>Read your AP510 to begin</h2>
+ <ol><li>Connect the USB cable and pick the port above. The CH340 adapter is the radio.</li>
+ <li>Turn the radio off.</li>
+ <li>Press <b>Read radio</b>, then hold the red button until it beeps and turns on.</li></ol>
+ <p>The radio only accepts programming in the moment it powers on, so the order matters. Every read is backed up automatically.</p>
+</div>
+<main id="app" hidden><nav id="nav"></nav><section id="page"></section></main>
+
+<dialog id="jobbox"><h2 id="jt"></h2><p id="jm"></p><progress id="jp"></progress><div class="foot"><button id="jc">Cancel</button></div></dialog>
+<dialog id="diff"><h2>Write these changes?</h2><div class="list"><table><thead><tr><th>Setting</th><th>Before</th><th>Will be</th></tr></thead><tbody id="dl"></tbody></table></div>
+ <p id="dn"></p><div class="foot"><button data-close>Cancel</button><button id="go" class="main">Write to radio</button></div></dialog>
+<dialog id="files"><h2>Open a configuration</h2><p><button id="pick">Choose a file…</button> or one of the automatic backups:</p><div class="list" id="fl"></div><div class="foot"><button data-close>Close</button></div></dialog>
+<input type="file" id="file" accept=".ap510,.ap510raw" hidden>
+
+<script>{
+const $=id=>document.getElementById(id);
+const MICE=['Emergency','Priority','Special','Committed','Returning','In service','En route','Off duty'].map((t,i)=>[i,t]);
+const SYM=[['>/','Car'],['[/','Person'],['k/','Truck'],['j/','Jeep'],['v/','Van'],['u/','Semi-trailer'],['</','Motorcycle'],['b/','Bicycle'],['R/','Recreational vehicle'],['-/','House'],['O/','Balloon'],["'/",'Small aircraft'],['X/','Helicopter'],['Y/','Yacht'],['s/','Power boat'],['P\\','Parking'],['+/','Red cross'],['#/','Digipeater'],[';/','Campground'],['a/','Ambulance'],['f/','Fire truck']];
+const F=(name,label,type,extra={})=>({name,label,type,...extra});
+const PAGES=[
+['Station',[
+ F('callsign','Callsign','text',{max:6}),
+ F('ssid','SSID','select',{opts:[[0,'None'],...Array.from({length:14},(_,i)=>[i+1,'-'+(i+1)])],hint:'9 is usual for a vehicle, 7 for a handheld. The radio can’t use 15.'}),
+ F('frequency','Frequency (MHz)','text',{max:8,hint:'Common: 144.3900 North America, 144.8000 Europe, 145.1750 Australia, 144.5750 New Zealand.'}),
+ F('symbol','Map symbol','symbol'),
+ F('comment','Comment','text',{max:48,hint:'Sent with positions. Shorter is easier to decode.'}),
+ F('status','Status text','text',{max:48,hint:'Sent at power on, or when transmitting without a GPS fix.'})]],
+['Beaconing',[
+ F('tx_mode','Transmit when','select',{opts:[[1,'Manual only'],[2,'Automatic'],[3,'Manual + automatic'],[4,'SmartBeaconing'],[5,'SmartBeaconing + manual']]}),
+ F('interval','Beacon interval (s)','number',{min:10,max:9999,hint:'Used by the automatic modes, not SmartBeaconing.'}),
+ F('mice','Mic-E compressed packets','bool'),
+ F('mice_message','Mic-E message','select',{opts:MICE}),
+ F('busy_wait','Wait for a clear channel','bool'),
+ F('volt','Add battery voltage','bool'),F('temp','Add temperature','bool'),
+ F('temp_f','Temperature in Fahrenheit','bool'),
+ F('telemetry','Send telemetry','bool'),
+ F('telemetry_every','Telemetry every … positions','number',{min:0,max:99}),
+ ['Fixed position'],
+ F('fixed_on','Send a fixed position','bool',{hint:'Ignores the GPS.'}),
+ F('fixed_text','Position packet','text',{max:27,hint:'APRS form, like !3351.00S/15112.00E-'})]],
+['SmartBeaconing',[
+ F('sb_low','Low speed (km/h)','number',{min:1,max:999}),F('sb_slow_rate','Slow rate (s)','number',{min:1,max:9999,hint:'Interval at or below low speed.'}),
+ F('sb_high','High speed (km/h)','number',{min:1,max:999}),F('sb_fast_rate','Fast rate (s)','number',{min:1,max:999,hint:'Interval at or above high speed.'}),
+ F('sb_angle','Turn angle (°)','number',{min:1,max:999}),F('sb_slope','Turn slope','number',{min:1,max:999,hint:'Higher needs a sharper turn at low speed.'}),
+ F('sb_time','Turn time (s)','number',{min:1,max:999,hint:'Shortest gap between turn beacons.'}),
+ ['Symbols by speed'],
+ F('sym_low','Below low speed','symbol'),F('sym_mid','In between','symbol'),F('sym_high','Above high speed','symbol')]],
+['Path and digipeater',[
+ F('path1','Path 1','path',{opts:['WIDE1','WIDE2','TEMP1']}),F('path2','Path 2','path',{opts:['WIDE2']}),F('path3','Path 3','path',{opts:['WIDE3'],hint:'Most networks ask for WIDE1-1,WIDE2-1 and nothing more.'}),
+ ['Digipeater'],
+ F('digi_on','Repeat other stations','bool',{hint:'The radio will transmit whenever it hears a matching packet.'}),
+ F('digi_alias','Respond to','select',{opts:[[1,'WIDE1'],[2,'WIDE2'],[3,'WIDE3'],[4,'WIDE1 + WIDE2'],[5,'WIDE1 + WIDE2 + WIDE3']]}),
+ F('digi_timer','Timer (ms)','number',{min:0,max:9999})]],
+['Emergency',[
+ F('emergency_text','Emergency text','text',{max:31,hint:'Sent after holding the power button for more than 10 seconds.'}),
+ F('sym_emergency','Emergency symbol','symbol'),F('mice_emergency','Mic-E message','select',{opts:MICE})]],
+['Radio and audio',[
+ F('tx_power','Transmit power','select',{opts:[[1,'1 W'],[0,'0.5 W']]}),
+ F('ptt_delay','PTT delay','select',{opts:[60,120,180,300,480,600,1000].map((v,i)=>[i+1,v+' ms'])}),
+ F('tx_volume','Transmit audio level','number',{min:1,max:6,hint:'1 to 6. Normally 6.'}),F('rx_volume','Receive audio level','number',{min:1,max:9,hint:'1 to 9. Normally 8.'}),
+ F('squelch','Squelch','number',{min:0,max:8,hint:'0 turns it off. Normally 1.'}),
+ F('decode_out','Serial output','select',{opts:[[1,'KISS'],[2,'Waypoints'],[3,'Readable text (UI)']]}),
+ F('tx_serial','Include own packets','bool',{hint:'Only with readable text output.'}),
+ F('high_altitude','High altitude (balloon) mode','bool',{hint:'Radios made before September 2014 need a hardware change.'})]],
+['Power, lights and card',[
+ F('beep','Beep','bool'),F('auto_off','Turn off after 90 minutes','bool'),
+ F('auto_on','Follow external power','bool',{hint:'Leave off unless the hardware change has been made. It causes random shutdowns otherwise.'}),
+ F('auto_on_delay','Switch-off delay (s)','number',{min:0,max:99999}),
+ F('blue_led','Blue light on with GPS lock','bool'),F('low_led','Dim lights','bool'),F('dcd','Blue light shows decoded data','bool',{hint:'Otherwise it shows squelch.'}),
+ ['Memory card'],
+ F('tf_format','Track format','select',{opts:[[0,'KML (Google Earth)'],[1,'GPX (Garmin)']]}),F('tf_interval','Write every (s)','number',{min:0,max:9999}),F('tfx','Report card state in status','bool'),
+ ['China map offset'],
+ F('china_on','Offset the map position','bool',{hint:'Only useful in China.'}),F('china_lon','Longitude','number',{min:-45,max:45}),F('china_lat','Latitude','number',{min:-45,max:45})]]];
+const ALL=PAGES.flatMap(p=>p[1]).filter(f=>f.name);
+const keysOf=f=>f.type==='path'?[f.name,f.name+'_n']:[f.name];
+let base=null,vals={},page=0,errs={},saved=true;
+
+const api=async(path,body)=>{let r;try{r=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{'X-AP510':'1'},body:body&&JSON.stringify(body)})}
+ catch{throw Error('The programmer has stopped. Start it again.')}
+ const j=await r.json();if(!r.ok)throw Object.assign(Error(j.error),{field:j.field});return j};
+const note=(t,k='')=>{$('note').textContent=t;$('note').className=k};
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
+const isChanged=f=>keysOf(f).some(k=>vals[k]!==base.settings[k]);
+const changed=()=>ALL.filter(f=>f.name in base.settings&&isChanged(f));
+const show=(f,s)=>{const v=s[f.name];if(f.type==='bool')return v?'On':'Off';if(f.type==='path')return v?v+'-'+s[f.name+'_n']:'None';
+ if(f.type==='select')return(f.opts.find(o=>o[0]===v)||[0,v])[1];if(f.type==='symbol')return(SYM.find(o=>o[0]===v)||[0,'Symbol'])[1]+' '+v;return v===''?'(empty)':String(v)};
+
+function control(f){
+ const id='f-'+f.name,v=vals[f.name],set=(k,x)=>{vals[k]=x;delete errs[f.name];refresh()};
+ const pick=(opts,cur,on,extra={})=>{const s=el('select',extra);if(!opts.some(o=>o[0]===cur))opts=[...opts,[cur,String(cur)]];
+  opts.forEach(([x,t],i)=>s.append(new Option(t,i,false,x===cur)));s.onchange=()=>on(opts[s.value][0]);return s};
+ if(f.type==='bool')return el('input',{type:'checkbox',id,checked:v,onchange:e=>set(f.name,e.target.checked)});
+ if(f.type==='select')return pick(f.opts,v,x=>set(f.name,x),{id});
+ if(f.type==='number')return el('input',{type:'number',id,value:v,min:f.min,max:f.max,oninput:e=>set(f.name,e.target.value===''?null:Number(e.target.value))});
+ if(f.type==='path')return el('div',{className:'ctl'},pick([['','None'],...f.opts.map(o=>[o,o])],v,x=>{set(f.name,x);if(x&&!vals[f.name+'_n'])vals[f.name+'_n']=1;draw()},{id}),
+  ...(v?[el('input',{type:'number',min:0,max:9,value:vals[f.name+'_n'],ariaLabel:f.label+' hops',oninput:e=>set(f.name+'_n',e.target.value===''?null:Number(e.target.value))})]:[]));
+ if(f.type==='symbol'){const box=el('input',{className:'sym',value:v,maxLength:2,ariaLabel:f.label+' code',title:'Symbol, then table (/ or \\) or overlay',oninput:e=>set(f.name,e.target.value)});
+  const s=pick(SYM.some(o=>o[0]===v)?SYM:[...SYM,[v,'Other']],v,x=>{box.value=x;set(f.name,x)},{id});return el('div',{className:'ctl'},s,box)}
+ const i=el('input',{type:'text',id,value:v,maxLength:f.max,spellcheck:false,oninput:e=>set(f.name,f.name==='callsign'?e.target.value.toUpperCase():e.target.value)});
+ if(f.name==='callsign')i.style.textTransform='uppercase';return i}
+
+function draw(){
+ $('empty').hidden=!!base;$('app').hidden=$('lcd').hidden=!base;if(!base)return;
+ const [title,items]=PAGES[page],box=$('page');box.replaceChildren(el('h2',{textContent:title}));
+ for(const f of items){if(Array.isArray(f)){box.append(el('h3',{textContent:f[0]}));continue}
+  if(!(f.name in base.settings))continue;
+  const r=el('div',{className:'row',id:'r-'+f.name},el('label',{htmlFor:'f-'+f.name,textContent:f.label}),control(f));
+  r.append(el('small',{id:'h-'+f.name}));box.append(r)}
+ refresh()}
+
+function refresh(){
+ const c=changed();
+ for(const f of ALL){const r=$('r-'+f.name);if(!r)continue;r.classList.toggle('changed',isChanged(f));
+  const h=$('h-'+f.name);h.textContent=errs[f.name]||f.hint||'';h.className=errs[f.name]?'bad':'';h.hidden=!h.textContent}
+ $('nav').replaceChildren(...PAGES.map(([t,items],i)=>{const n=items.filter(f=>f.name&&c.includes(f)).length;
+  const b=el('button',{textContent:t,onclick:()=>{page=i;draw()}});b.setAttribute('aria-current',i===page);if(n)b.append(el('i',{textContent:n,title:n+' changed'}));return b}));
+ $('lcall').textContent=vals.callsign+(vals.ssid?'-'+vals.ssid:'');$('lfreq').textContent=vals.frequency+' MHz';
+ $('lmode').textContent=show(ALL.find(f=>f.name==='tx_mode'),vals)+(vals.digi_on?', digipeater on':'');$('lfw').textContent='Firmware '+base.firmware.replace(/^AVRT5\s*/,'');
+ $('undo').disabled=!c.length;$('save').disabled=false;
+ $('write').disabled=!base.supported;$('write').textContent=c.length?`Write ${c.length} change${c.length>1?'s':''}`:'Write to radio'}
+
+function use(d){base=d;vals={...d.settings};errs={};draw();if(!d.supported)note('This firmware uses the older format. You can view it here but not write it.','bad')}
+function fail(e){if(e.field){const n=e.field.replace(/_n$/,''),f=ALL.find(f=>f.name===e.field)||ALL.find(f=>f.name===n);
+  if(f){errs[f.name]=e.message;page=PAGES.findIndex(p=>p[1].includes(f));draw();$('f-'+f.name)?.focus();return note(f.label+': '+e.message,'bad')}}note(e.message,'bad')}
+const guard=fn=>async(...a)=>{try{await fn(...a)}catch(e){fail(e)}};
+const drop=()=>!base||!changed().length||confirm('Discard your unsaved changes?');
+
+async function run(kind,body){
+ note('');await api(kind,body);localStorage.port=$('port').value;
+ $('jt').textContent='Connecting';$('jm').textContent='';$('jp').removeAttribute('value');$('jc').hidden=false;$('jobbox').showModal();
+ try{for(;;){const j=await api('job');
+  if(j.phase==='waiting'){$('jt').textContent='Turn the radio on now';$('jm').textContent='If it’s on, turn it off first. Then hold the red button until it beeps. Waiting up to 90 seconds.'}
+  if(j.phase==='reading'){$('jt').textContent='Reading';$('jm').textContent='';$('jc').hidden=true}
+  if(j.phase==='writing'){$('jc').hidden=true;$('jt').textContent='Writing';$('jm').textContent='Don’t unplug the radio.';$('jp').max=j.total||1;$('jp').value=j.done}
+  if(j.phase==='error')throw Error(j.message);
+  if(j.phase==='cancelled')return note('Cancelled. Nothing was changed.');
+  if(j.phase==='done'){use(j);const b=j.backup?` Backup: ${j.backup}.`:'';
+   if(j.supported)note(kind==='read'?'Read complete.'+b:'Written and checked. Restart the radio to use the new settings.'+b,'good');return}
+  await new Promise(r=>setTimeout(r,250))}}finally{$('jobbox').close()}}
+
+$('read').onclick=guard(()=>drop()&&run('read',{port:$('port').value}));
+$('jc').onclick=guard(()=>api('cancel',{}));$('jobbox').oncancel=e=>e.preventDefault();
+$('undo').onclick=()=>{vals={...base.settings};errs={};draw()};
+$('write').onclick=guard(async()=>{await api('build',{raw:base.raw,values:vals});note('');
+ const c=changed();$('dl').replaceChildren(...c.map(f=>el('tr',{},el('td',{textContent:f.label}),el('td',{textContent:show(f,base.settings)}),el('td',{textContent:show(f,vals)}))));
+ $('diff').querySelector('table').hidden=!c.length;
+ $('dn').textContent=(base.fromFile&&c.length?'You opened this configuration from a file, so its other settings will replace the radio’s too. ':'')+(c.length?'The radio is backed up first, and everything is read back afterwards to check it.':'You haven’t edited anything. This makes the radio match the configuration on screen, which is useful for restoring a backup.');
+ $('diff').showModal()});
+$('go').onclick=guard(async()=>{$('diff').close();await run('write',{port:$('port').value,raw:base.raw,values:vals})});
+$('save').onclick=guard(async()=>{const d=await api('build',{raw:base.raw,values:vals});
+ const a=el('a',{download:d.settings.callsign+'.ap510',href:URL.createObjectURL(new Blob([Uint8Array.from(atob(d.raw),c=>c.charCodeAt(0))]))});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3)});
+$('open').onclick=guard(async()=>{const l=await api('backups');$('fl').replaceChildren(...l.map(b=>el('button',{onclick:guard(async()=>{if(!drop())return;$('files').close();use({...await api('backup',{name:b.name}),fromFile:true});if(base.supported)note('Opened '+b.name+'. Nothing is written until you press Write.')})},el('span',{textContent:b.name}),el('span',{textContent:new Date(b.time*1e3).toLocaleString()}))));
+ if(!l.length)$('fl').textContent='No backups yet.';$('files').showModal()});
+$('pick').onclick=()=>$('file').click();
+$('file').onchange=guard(async e=>{const f=e.target.files[0];e.target.value='';if(!f||!drop())return;$('files').close();
+ let s='';for(const b of new Uint8Array(await f.arrayBuffer()))s+=String.fromCharCode(b);use({...await api('decode',{raw:btoa(s)}),fromFile:true});if(base.supported)note('Opened '+f.name+'. Nothing is written until you press Write.')});
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+onbeforeunload=e=>{if(base&&changed().length)e.preventDefault()};
+const ports=guard(async()=>{const l=await api('ports'),cur=$('port').value||localStorage.port;$('port').replaceChildren(...l.map(p=>new Option(p.name,p.id)));
+ $('port').value=l.some(p=>p.id===cur)?cur:l[0].id});
+onfocus=ports;ports();draw();
+}</script>
+</body>
+</html>

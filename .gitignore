@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+backups/
+*.ap510
+*.ap510raw
+.claude/
