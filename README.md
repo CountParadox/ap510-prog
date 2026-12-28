@@ -31,3 +31,7 @@ Worked out from the [KC5EVE manual](https://perens.com/static/AVRT5_AP510/201511
 the [CHIRP](https://chirpmyradio.com) AP510 driver by Tom Hayward, and a real radio.
 
 Tests: `.venv\Scripts\python -m unittest discover -s tests`
+
+## License
+
+Copyright (C) 2026 Lewys Martin. [GPL version 3](LICENSE) or, at your option, any later version. It comes with no warranty.
